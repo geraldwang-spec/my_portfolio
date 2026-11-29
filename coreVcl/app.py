@@ -6,6 +6,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from auth.auth_api import create_auth_bp
 from auth.login_controller import LoginController
 from modules.errors import register_error_handlers
+from modules.logging_config import setup_logging
 from modules.services import Services, build_services
 from modules.settings import (
     AppSettings,
@@ -19,6 +20,7 @@ def create_app(
     settings: AppSettings | None = None, services: Services | None = None
 ) -> Flask:
     settings = settings or get_settings()
+    setup_logging()
     app: Flask = Flask(__name__)
     # 不開 x_host：nginx 沒有覆寫 X-Forwarded-Host，使用者可以偽造（test_proxy_fix.py 有測試鎖住）
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)

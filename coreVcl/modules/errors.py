@@ -1,4 +1,6 @@
 from flask import Flask, Response
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from werkzeug.exceptions import HTTPException
 
 from modules.api_response import ApiResponse
@@ -38,7 +40,17 @@ def register_error_handlers(app: Flask) -> None:
             "Server error, please try again later", "internal_error"
         ), 500
 
+    def _db_unavailable(e: Exception) -> tuple[Rsponse, int]:
+        app.logger.error(f"database unavailable: {e.__class__.__name__}", exc_info=e)
+        resp = _error_body(
+            "Service temporarily unavailable, please retry", "db_unavailable"
+        )
+        resp.headers["Retry-After"] = "5"
+        return resp, 503
+
     # 明確登記：效果和 @app.errorhandler 相同，型別檢查器也看得出函式有被使用
     app.register_error_handler(APIError, _api_error)
     app.register_error_handler(HTTPException, _http_error)
+    app.register_error_handler(OperationalError, _db_unavailable)
+    app.register_error_handler(PoolTimeoutError, _db_unavailable)
     app.register_error_handler(Exception, _unexpected)
