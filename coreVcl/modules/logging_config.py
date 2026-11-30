@@ -1,8 +1,10 @@
 import logging.config
+import os
 
 
 def setup_logging(level: str = "INFO") -> None:
     """整個 app 只呼叫一次：log 統一輸出到 stderr，由 podman logs 收集"""
+    level = (level or os.environ.get("LOG_LEVEL", "INFO")).upper()
     logging.config.dictConfig(
         {
             "version": 1,
