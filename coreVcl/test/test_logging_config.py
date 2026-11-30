@@ -1,8 +1,11 @@
-from collections.abc import Iterator
 import logging
+import re
+from collections.abc import Iterator
+
 import pytest
 
 from modules.logging_config import setup_logging
+
 
 @pytest.fixture(autouse=True)
 def restore_logging() -> Iterator[None]:
@@ -14,7 +17,27 @@ def restore_logging() -> Iterator[None]:
             h.close()
     root.handlers[:] = saved_handlers
     root.setLevel(saved_level)
-    
-def test_root_level_is_applied()->None:
+
+
+def test_root_level_is_applied() -> None:
     setup_logging("ERROR")
     assert logging.getLogger().level == logging.ERROR
+
+
+def test_format_goes_to_stderr(capsys: pytest.CaptureFixture[str]) -> None:
+    name, msg = "production", "customer create: ACME"
+    pattern = rf"^\d{{4}}-\d{{2}}-\d{{2}} [\d:,]+ INFO \[{re.escape(name)}\] {re.escape(msg)}$"
+    setup_logging("INFO")
+    logging.getLogger(name).info(msg)
+    err = capsys.readouterr().err
+    assert re.search(
+        pattern,
+        err,
+        re.MULTILINE,
+    )
+
+
+def test_below_level_is_dropped(capsys: pytest.CaptureFixture[str]) -> None:
+    setup_logging("WARNING")
+    logging.getLogger("x").info("hidden")
+    assert "hidden" not in capsys.readouterr().err
