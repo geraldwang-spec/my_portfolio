@@ -53,3 +53,10 @@ def test_default_level_is_info(
     err = capsys.readouterr().err
     assert "QOO" in err
     assert "QCC" not in err
+
+
+def test_existing_loggers_still_work(capsys: pytest.CaptureFixture[str]) -> None:
+    early = logging.getLogger("auto.demo")
+    setup_logging("INFO")
+    early.info("still alive")
+    assert "still alive" in capsys.readouterr().err
