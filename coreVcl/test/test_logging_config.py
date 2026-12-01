@@ -41,3 +41,15 @@ def test_below_level_is_dropped(capsys: pytest.CaptureFixture[str]) -> None:
     setup_logging("WARNING")
     logging.getLogger("x").info("hidden")
     assert "hidden" not in capsys.readouterr().err
+
+
+def test_default_level_is_info(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("LOG_LEVEL", raising=False)
+    setup_logging()
+    logging.getLogger("x").info("QOO")
+    logging.getLogger("cc").debug("QCC")
+    err = capsys.readouterr().err
+    assert "QOO" in err
+    assert "QCC" not in err
