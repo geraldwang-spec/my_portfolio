@@ -60,3 +60,9 @@ def test_existing_loggers_still_work(capsys: pytest.CaptureFixture[str]) -> None
     setup_logging("INFO")
     early.info("still alive")
     assert "still alive" in capsys.readouterr().err
+
+
+def test_level_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LOG_LEVEL", "")
+    setup_logging()
+    assert logging.getLogger().level == logging.INFO
