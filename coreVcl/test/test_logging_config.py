@@ -67,4 +67,6 @@ def test_level_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     setup_logging()
     assert logging.getLogger().level == logging.INFO
 
-
+def test_invalid_level_raises()->None:
+    with pytest.raises(ValueError):
+        setup_logging("VERBOSE")
