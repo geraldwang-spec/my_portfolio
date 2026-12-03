@@ -39,8 +39,9 @@ def _make_ws(db: DatabaseManager):
 
     return _make
 
+
 @pytest.fixture
-def test_name()->str:
+def test_name() -> str:
     return "ACMP"
 
 
@@ -80,21 +81,30 @@ def test_detete_customer(ws_id: int, repo: ConfigProcess) -> None:
     repo.delete_customer(ws_id, cus.id)
     assert repo.get_customer(ws_id, cus.name) is None
 
-def test_delete_customer_not_found(ws_id:int, repo:ConfigProcess)->None:
+
+def test_delete_customer_not_found(ws_id: int, repo: ConfigProcess) -> None:
     with pytest.raises(NotFoundError, match="999"):
         repo.delete_customer(ws_id, 999)
 
-def test_detete_customer_of_other_workspace(make_ws, repo:ConfigProcess)->None:
-    ws1,ws2 = make_ws("ws1"), make_ws("ws2")
+
+def test_detete_customer_of_other_workspace(make_ws, repo: ConfigProcess) -> None:
+    ws1, ws2 = make_ws("ws1"), make_ws("ws2")
     cus = repo.add_customer(ws1, "ACMP")
     with pytest.raises(NotFoundError):
         repo.delete_customer(ws2, cus.id)
     assert repo.get_customer(ws1, "ACMP") is not None
 
-def test_delete_customer_in_use(db:DatabaseManager, ws_id:int, repo:ConfigProcess, test_name:str)->None:
+
+def test_delete_customer_in_use(
+    db: DatabaseManager, ws_id: int, repo: ConfigProcess, test_name: str
+) -> None:
     cus = repo.add_customer(ws_id, test_name)
     with db.get_session() as s:
-        s.add(Project(workspace_id=ws_id, project_code="P001", name="Demo", customer_id=cus.id))
+        s.add(
+            Project(
+                workspace_id=ws_id, project_code="P001", name="Demo", customer_id=cus.id
+            )
+        )
         s.commit()
 
     with pytest.raises(InUseError) as e:
@@ -103,4 +113,3 @@ def test_delete_customer_in_use(db:DatabaseManager, ws_id:int, repo:ConfigProces
     err = e.value
     print(repr(err))
     assert repo.get_customer(ws_id, test_name) is not None
-
