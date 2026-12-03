@@ -70,3 +70,11 @@ def test_level_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_invalid_level_raises()->None:
     with pytest.raises(ValueError):
         setup_logging("VERBOSE")
+
+def test_calling_twice_does_not_duplicate(capsys:pytest.CaptureFixture[str])->None:
+    setup_logging("INFO")
+    setup_logging("INFO")
+    logging.getLogger("CC").info("ONE")
+    lll = capsys.readouterr()
+    print(f"{lll.err}")
+    assert capsys.readouterr().err.count("ONE") == 1
