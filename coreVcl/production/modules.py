@@ -18,6 +18,7 @@ from sqlalchemy import (
     Index,
     String,
     UniqueConstraint,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -79,6 +80,9 @@ class Workspace(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))  # 只給人看，不唯一
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    # IANA 時區名稱，例如 Asia/Taipei；NOT NULL、不給預設值（決定 15）
+    # 存名稱、不存 offset：才能正確處理日光節約
+    timezone: Mapped[str] = mapped_column(String(64))
 
 
 class WorkspaceMember(Base):
@@ -160,6 +164,9 @@ class Employee(Base):
     employee_no: Mapped[str] = mapped_column(String(30))
     name: Mapped[str] = mapped_column(String(50))
     title: Mapped[str | None] = mapped_column(String(50))
+    # 離職改成停用，不刪除：歷史紀錄（operations、repairs）還要查得到是誰做的
+    # server_default：既有的資料列在 migration 時自動補成 1（啟用）
+    is_active: Mapped[bool] = mapped_column(default=True, server_default=true())
 
 
 # ---------- 序號與紀錄 ----------
