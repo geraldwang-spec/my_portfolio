@@ -71,6 +71,12 @@ class TestResult(StrEnum):
     PASS = "pass"
     FAIL = "fail"
 
+class PartStatus(StrEnum):
+    PILOT = "pilot"              # 試產：可以生產，途程可以改
+    PRODUCTION = "production"    # 量產：可以生產，途程鎖定
+    ON_HOLD = "on_hold"          # 暫停：暫時擋住，會恢復
+    DISCONTINUED = "discontinued"  # 停產：不能投入新序號，在製品和維修品可以繼續
+
 
 # ---------- 工作區 ----------
 
@@ -125,6 +131,7 @@ class Part(Base):
     name: Mapped[str] = mapped_column(String(100))
     project_id: Mapped[int] = mapped_column(fk("projects.id"))
     part_type: Mapped[PartType] = mapped_column(str_enum(PartType))
+    part_status:Mapped[PartStatus] = mapped_column(str_enum(PartStatus))
 
 
 class PartBom(Base):
@@ -137,6 +144,7 @@ class PartBom(Base):
     child_part_id: Mapped[int] = mapped_column(fk("parts.id"))
     slot: Mapped[str] = mapped_column(String(50))
     qty: Mapped[int] = mapped_column(default=1)
+
 
 
 class Station(Base):
