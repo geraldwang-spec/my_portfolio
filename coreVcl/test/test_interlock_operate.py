@@ -1,9 +1,9 @@
-from email.policy import EmailPolicy
 import pytest
+from production.errors import NotFoundError
+from production.modules import Workspace
+from production.setting.config_process import ConfigProcess
 
 from modules.sql_module import Base, DatabaseManager
-from production.modules import Employee
-from production.setting.config_process import ConfigProcess
 
 
 @pytest.fixture
@@ -19,6 +19,16 @@ def db(tmp_path) -> DatabaseManager:
 def repo(db) -> ConfigProcess:
     return ConfigProcess(db)
 
+@pytest.fixture
+def ws_id(db:DatabaseManager)->int:
+    with db.get_session() as s:
+        ws = Workspace(
+            name="test_ws",
+            timezone = "ASIA/TAIPEI",
+        )
+        s.add(ws)
+        s.commit()
+        return ws.id
 
 def test_add_employee(repo: ConfigProcess) -> None:
     ws = repo.add_workspace("test_workspace", "Asia/Taipei")
@@ -38,4 +48,29 @@ def test_update_employee_status(repo:ConfigProcess)->None:
     repo.deactivate_employee(ws.id, em.employee_no)
     em2 = repo.get_employee(ws.id, em.employee_no)
     assert em2 is not None
-    assert em2.is_active == False
+    assert not em2.is_active
+
+def test_detete_employee(ws_id: int, repo: ConfigProcess) -> None:
+    em = repo.add_employee(ws_id, "EN001", "王小明", "operator")
+    repo.delete_employee(ws_id, em.employee_no)
+    assert repo.get_employee(ws_id, em.employee_no) is None
+
+def test_delete_employee_not_found(ws_id: int, repo: ConfigProcess) -> None:
+    with pytest.raises(NotFoundError, match="AAA"):
+        repo.delete_employee(ws_id, "AAA")
+
+
+def test_detete_employee_of_other_workspace(repo: ConfigProcess) -> None:
+    ws1 = repo.add_workspace("test_workspace", "Asia/Taipei")
+    em1 = repo.add_employee(ws1.id, "EN001", "王小明", "operator")
+    ws2 = repo.add_workspace("test_workspace1", "Asia/Taipei")
+    em2 = repo.add_employee(ws2.id, "EN002", "Amy", "operator")
+
+    with pytest.raises(NotFoundError):
+        repo.delete_employee(ws1.id, em2.employee_no)
+    assert repo.get_employee(ws1.id, em1.employee_no) is not None
+
+
+
+
+
