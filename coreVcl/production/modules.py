@@ -86,9 +86,6 @@ class Workspace(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))  # 只給人看，不唯一
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
-    # IANA 時區名稱，例如 Asia/Taipei；NOT NULL、不給預設值（決定 15）
-    # 存名稱、不存 offset：才能正確處理日光節約
-    timezone: Mapped[str] = mapped_column(String(64))
 
 
 class WorkspaceMember(Base):
