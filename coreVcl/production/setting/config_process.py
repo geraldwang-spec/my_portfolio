@@ -1,6 +1,7 @@
+from production import modules
 from production.db_errors import is_fk_violation, is_unique_violation
 from production.errors import DuplicateError, InUseError, NotFoundError
-from production.modules import Customer, Employee, Workspace
+from production.modules import Customer, Employee, Project, Workspace, WorkspaceMember
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 
@@ -49,6 +50,39 @@ class ConfigProcess:
                 raise
             if result.rowcount == 0:
                 raise NotFoundError("workspace", name)
+
+    # workspace members
+    def add_workspace_member(self, workspace_id:int, user_id:int, role:modules.Role)->WorkspaceMember:
+        with self._db_m.get_session() as session:
+            ws_mb = WorkspaceMember(
+                workspace_id = workspace_id,
+                user_id = user_id,
+                role = role
+            )
+            try:
+                session.commit()
+            except IntegrityError as e :
+                session.rollback()
+                if is_unique_violation(e):
+                    raise DuplicateError("worksmember", str(role))
+                raise
+            session.expunge(ws_mb)
+            return ws_mb
+
+    def get_workspace_member(self,workspace_id:int, user_id:int)->WorkspaceMember | None:
+        with self._db_m.get_session() as session:
+            return session.scalar(
+                select(WorkspaceMember).where(
+                    WorkspaceMember.workspace_id == workspace_id,
+                    WorkspaceMember.user_id == user_id
+                )
+            )
+
+    def get_workspace_members(self, user_id:int)->list[WorkspaceMember]:
+        with self._db_m.get_session() as session:
+            return list(session.scalars(
+                select(WorkspaceMember).where(WorkspaceMember.user_id == user_id)
+            ))
 
     # customer
     def add_customer(self, workspace_id: int, name: str) -> Customer:
@@ -113,6 +147,15 @@ class ConfigProcess:
             session.expunge(employee)
             return employee
 
+    def get_employee(self, workspace_id:int, employee_no:str)->Employee|None:
+        with self._db_m.get_session() as session:
+            return session.scalar(
+                select(Employee).where(
+                    Employee.workspace_id == workspace_id,
+                    Employee.employee_no == employee_no
+                )
+            )
+
     def delete_employee(self, workspace_id, employee_no: str) -> None:
         with self._db_m.get_session() as session:
             try:
@@ -144,3 +187,35 @@ class ConfigProcess:
             session.commit()
             if result.rowcount == 0:
                 raise NotFoundError("employee", employee_no)
+
+    # projects
+    def add_project(self, workspace_id:int, project_code:str, name:str, customer_id:int)->Project:
+        with self._db_m.get_session() as session:
+            p = Project(
+                workspace_id = workspace_id,
+                project_code = project_code,
+                name = name,
+                customer_id = customer_id
+            )
+            try:
+                session.add(p)
+                session.commit()
+            except IntegrityError as e:
+                if is_unique_violation(e):
+                    raise DuplicateError("project", name) from e
+                raise
+            session.expunge(p)
+            return p
+
+    def get_projects(self, workspace_id:int, customer_id:int)->list[Project]:
+        with self._db_m.get_session() as session:
+            return list(
+                session.scalars(
+                    select(Project).where(
+                        Project.workspace_id == workspace_id,
+                        Project.customer_id == customer_id
+                    )
+                )
+            )
+
+
