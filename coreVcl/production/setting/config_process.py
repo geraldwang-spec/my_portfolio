@@ -1,10 +1,11 @@
+from unittest import result
 from production import modules
 from production.db_errors import is_fk_violation, is_unique_violation
 from production.errors import DuplicateError, InUseError, NotFoundError
-from production.modules import Customer, Employee, Project, Workspace, WorkspaceMember
+from production.modules import Customer, Employee, Project, Site, Workspace, WorkspaceMember
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
-
+from datetime import time
 from modules.sql_module import DatabaseManager
 
 
@@ -50,6 +51,26 @@ class ConfigProcess:
                 raise
             if result.rowcount == 0:
                 raise NotFoundError("workspace", name)
+
+    # site
+    def add_sites(self, workspace_id:int, name:str, timezone:str, day_start:time)->Site:
+        with self._db_m.get_session() as session:
+            site = Site(
+                workspace_id=workspace_id,
+                name = name,
+                timezone=timezone,
+                day_start = day_start
+            )
+            session.add(site)
+            try:
+                session.commit()
+            except IntegrityError as e:
+                if is_unique_violation(e):
+                    raise DuplicateError("site", name) from e
+                raise
+            session.expunge(site)
+            return site
+
 
     # workspace members
     def add_workspace_member(self, workspace_id:int, user_id:int, role:modules.Role)->WorkspaceMember:
@@ -217,5 +238,19 @@ class ConfigProcess:
                     )
                 )
             )
+    
+    def update_project_name(self, workspace_id:int, customer_id:int, project_code:str, new_name:str)->None:
+        with self._db_m.get_session() as session:
+            result = session.execute(
+                update(Project)
+                .where(
+                    Project.workspace_id == workspace_id,
+                    Project.customer_id == customer_id,
+                    Project.project_code == project_code.strip(),
+                ).values(name = new_name.strip())
+            )
+            session.commit()
+            if result.rowcount == 0:
+                raise NotFoundError("Project", project_code)
 
 
