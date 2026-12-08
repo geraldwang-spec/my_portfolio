@@ -6,7 +6,7 @@
 - 測試紀錄只新增不修改；units.status / current_station_id 只在卡控服務的同一個交易裡更新
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from enum import StrEnum
 from typing import Any
 
@@ -96,6 +96,19 @@ class WorkspaceMember(Base):
     user_id: Mapped[int] = mapped_column(fk("login.id"))  # 既有的登入表
     role: Mapped[Role] = mapped_column(str_enum(Role))
     joined_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class Site(Base):
+    __tablename__ = "sites"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "name"),
+        UniqueConstraint("workspace_id", "id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id:Mapped[int] = mapped_column(fk("workspaces.id"))
+    name:Mapped[str] = mapped_column(String(100))
+    timezone:Mapped[str] = mapped_column(String(64))
+    day_start: Mapped[time] = mapped_column(default=time(8,0))
 
 
 # ---------- 主檔 ----------
