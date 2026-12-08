@@ -7,6 +7,7 @@ from production.modules import (
     Customer,
     Employee,
     Part,
+    PartBom,
     PartStatus,
     PartType,
     Project,
@@ -64,13 +65,15 @@ class ConfigProcess:
                 raise NotFoundError("workspace", name)
 
     # site
-    def add_sites(self, workspace_id:int, name:str, timezone:str, day_start:time)->Site:
+    def add_sites(
+        self, workspace_id: int, name: str, timezone: str, day_start: time
+    ) -> Site:
         with self._db_m.get_session() as session:
             site = Site(
                 workspace_id=workspace_id,
-                name = name,
+                name=name,
                 timezone=timezone,
-                day_start = day_start
+                day_start=day_start,
             )
             session.add(site)
             try:
@@ -82,18 +85,17 @@ class ConfigProcess:
             session.expunge(site)
             return site
 
-
     # workspace members
-    def add_workspace_member(self, workspace_id:int, user_id:int, role:modules.Role)->WorkspaceMember:
+    def add_workspace_member(
+        self, workspace_id: int, user_id: int, role: modules.Role
+    ) -> WorkspaceMember:
         with self._db_m.get_session() as session:
             ws_mb = WorkspaceMember(
-                workspace_id = workspace_id,
-                user_id = user_id,
-                role = role
+                workspace_id=workspace_id, user_id=user_id, role=role
             )
             try:
                 session.commit()
-            except IntegrityError as e :
+            except IntegrityError as e:
                 session.rollback()
                 if is_unique_violation(e):
                     raise DuplicateError("worksmember", str(role))
@@ -101,20 +103,24 @@ class ConfigProcess:
             session.expunge(ws_mb)
             return ws_mb
 
-    def get_workspace_member(self,workspace_id:int, user_id:int)->WorkspaceMember | None:
+    def get_workspace_member(
+        self, workspace_id: int, user_id: int
+    ) -> WorkspaceMember | None:
         with self._db_m.get_session() as session:
             return session.scalar(
                 select(WorkspaceMember).where(
                     WorkspaceMember.workspace_id == workspace_id,
-                    WorkspaceMember.user_id == user_id
+                    WorkspaceMember.user_id == user_id,
                 )
             )
 
-    def get_workspace_members(self, user_id:int)->list[WorkspaceMember]:
+    def get_workspace_members(self, user_id: int) -> list[WorkspaceMember]:
         with self._db_m.get_session() as session:
-            return list(session.scalars(
-                select(WorkspaceMember).where(WorkspaceMember.user_id == user_id)
-            ))
+            return list(
+                session.scalars(
+                    select(WorkspaceMember).where(WorkspaceMember.user_id == user_id)
+                )
+            )
 
     # customer
     def add_customer(self, workspace_id: int, name: str) -> Customer:
@@ -179,12 +185,12 @@ class ConfigProcess:
             session.expunge(employee)
             return employee
 
-    def get_employee(self, workspace_id:int, employee_no:str)->Employee|None:
+    def get_employee(self, workspace_id: int, employee_no: str) -> Employee | None:
         with self._db_m.get_session() as session:
             return session.scalar(
                 select(Employee).where(
                     Employee.workspace_id == workspace_id,
-                    Employee.employee_no == employee_no
+                    Employee.employee_no == employee_no,
                 )
             )
 
@@ -221,13 +227,15 @@ class ConfigProcess:
                 raise NotFoundError("employee", employee_no)
 
     # projects
-    def add_project(self, workspace_id:int, project_code:str, name:str, customer_id:int)->Project:
+    def add_project(
+        self, workspace_id: int, project_code: str, name: str, customer_id: int
+    ) -> Project:
         with self._db_m.get_session() as session:
             p = Project(
-                workspace_id = workspace_id,
-                project_code = project_code,
-                name = name,
-                customer_id = customer_id
+                workspace_id=workspace_id,
+                project_code=project_code,
+                name=name,
+                customer_id=customer_id,
             )
             try:
                 session.add(p)
@@ -239,18 +247,20 @@ class ConfigProcess:
             session.expunge(p)
             return p
 
-    def get_projects(self, workspace_id:int, customer_id:int)->list[Project]:
+    def get_projects(self, workspace_id: int, customer_id: int) -> list[Project]:
         with self._db_m.get_session() as session:
             return list(
                 session.scalars(
                     select(Project).where(
                         Project.workspace_id == workspace_id,
-                        Project.customer_id == customer_id
+                        Project.customer_id == customer_id,
                     )
                 )
             )
 
-    def update_project_name(self, workspace_id:int, customer_id:int, project_code:str, new_name:str)->None:
+    def update_project_name(
+        self, workspace_id: int, customer_id: int, project_code: str, new_name: str
+    ) -> None:
         with self._db_m.get_session() as session:
             result = session.execute(
                 update(Project)
@@ -258,22 +268,31 @@ class ConfigProcess:
                     Project.workspace_id == workspace_id,
                     Project.customer_id == customer_id,
                     Project.project_code == project_code.strip(),
-                ).values(name = new_name.strip())
+                )
+                .values(name=new_name.strip())
             )
             session.commit()
             if result.rowcount == 0:
                 raise NotFoundError("Project", project_code)
 
     # parts
-    def add_parts(self, workspace_id:int, part_no:str, name:str, project_id:int, part_type:PartType, part_status:PartStatus)->Part:
+    def add_parts(
+        self,
+        workspace_id: int,
+        part_no: str,
+        name: str,
+        project_id: int,
+        part_type: PartType,
+        part_status: PartStatus,
+    ) -> Part:
         with self._db_m.get_session() as session:
             part = Part(
-                workspace_id = workspace_id,
-                part_no = part_no,
-                name = name,
-                project_id = project_id,
-                part_type = part_type,
-                part_status = part_status
+                workspace_id=workspace_id,
+                part_no=part_no,
+                name=name,
+                project_id=project_id,
+                part_type=part_type,
+                part_status=part_status,
             )
             try:
                 session.add(part)
@@ -284,3 +303,31 @@ class ConfigProcess:
                 raise
             session.expunge(part)
             return part
+
+    # part_nom
+    def add_part_bom(
+        self,
+        workspace_id: int,
+        parent_part_id: int,
+        child_part_id: int,
+        slot: str,
+        qty: int,
+    ) -> PartBom:
+        with self._db_m.get_session() as session:
+            bom = PartBom(
+                workspace_id=workspace_id,
+                parent_part_id=parent_part_id,
+                child_part_id=child_part_id,
+                slot=slot,
+                qty=qty,
+            )
+
+            try:
+                session.add(bom)
+                session.commit()
+            except IntegrityError as e:
+                if is_unique_violation(e):
+                    raise DuplicateError("part_bom", slot) from e
+                raise
+            session.expunge(bom)
+            return bom
