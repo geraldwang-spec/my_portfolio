@@ -1,11 +1,22 @@
-from unittest import result
+from datetime import time
+
 from production import modules
 from production.db_errors import is_fk_violation, is_unique_violation
 from production.errors import DuplicateError, InUseError, NotFoundError
-from production.modules import Customer, Employee, Project, Site, Workspace, WorkspaceMember
+from production.modules import (
+    Customer,
+    Employee,
+    Part,
+    PartStatus,
+    PartType,
+    Project,
+    Site,
+    Workspace,
+    WorkspaceMember,
+)
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
-from datetime import time
+
 from modules.sql_module import DatabaseManager
 
 
@@ -238,7 +249,7 @@ class ConfigProcess:
                     )
                 )
             )
-    
+
     def update_project_name(self, workspace_id:int, customer_id:int, project_code:str, new_name:str)->None:
         with self._db_m.get_session() as session:
             result = session.execute(
@@ -253,4 +264,23 @@ class ConfigProcess:
             if result.rowcount == 0:
                 raise NotFoundError("Project", project_code)
 
-
+    # parts
+    def add_parts(self, workspace_id:int, part_no:str, name:str, project_id:int, part_type:PartType, part_status:PartStatus)->Part:
+        with self._db_m.get_session() as session:
+            part = Part(
+                workspace_id = workspace_id,
+                part_no = part_no,
+                name = name,
+                project_id = project_id,
+                part_type = part_type,
+                part_status = part_status
+            )
+            try:
+                session.add(part)
+                session.commit()
+            except IntegrityError as e:
+                if is_unique_violation(e):
+                    raise DuplicateError("parts", part_no)
+                raise
+            session.expunge(part)
+            return part
