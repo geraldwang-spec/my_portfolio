@@ -276,7 +276,7 @@ class ConfigProcess:
                 raise NotFoundError("Project", project_code)
 
     # parts
-    def add_parts(
+    def add_part(
         self,
         workspace_id: int,
         part_no: str,
