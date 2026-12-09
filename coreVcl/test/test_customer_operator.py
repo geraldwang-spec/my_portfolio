@@ -1,7 +1,7 @@
 import pytest
 from production.errors import InUseError, NotFoundError
 from production.modules import Project, Workspace
-from production.setting.config_process import ConfigProcess
+from production.setting.basic_db_process import ConfigProcess
 
 from modules.sql_module import Base, DatabaseManager
 
