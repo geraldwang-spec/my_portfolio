@@ -1,8 +1,16 @@
 from datetime import time
 
+from sqlalchemy.orm.session import Session
+
 from production import modules
 from production.db_errors import is_fk_violation, is_unique_violation
-from production.errors import DuplicateError, InUseError, NotFoundError
+from production.errors import (
+    BomLockError,
+    DuplicateError,
+    InUseError,
+    InvalidBomError,
+    NotFoundError,
+)
 from production.modules import (
     Customer,
     Employee,
@@ -298,6 +306,7 @@ class ConfigProcess:
                 session.add(part)
                 session.commit()
             except IntegrityError as e:
+                session.rollback()
                 if is_unique_violation(e):
                     raise DuplicateError("parts", part_no)
                 raise
@@ -308,26 +317,65 @@ class ConfigProcess:
     def add_part_bom(
         self,
         workspace_id: int,
-        parent_part_id: int,
-        child_part_id: int,
+        parent_no: str,
+        child_no: str,
         slot: str,
         qty: int,
     ) -> PartBom:
         with self._db_m.get_session() as session:
+            parent = self._find_part(workspace_id, parent_no, session)
+            child = self._find_part(workspace_id, child_no, session)
+
+            if parent == child:
+                raise InvalidBomError(f"{parent} cannot contain itself")
+            if self._is_descendant(workspace_id, child.id, parent.id, session):
+                raise InvalidBomError(f"{child_no} already contain {parent_no} cycle")
+            if parent.part_status == PartStatus.PRODUCTION:
+                raise BomLockError(parent_no)
+
             bom = PartBom(
                 workspace_id=workspace_id,
-                parent_part_id=parent_part_id,
-                child_part_id=child_part_id,
+                parent_part_id=parent.id,
+                child_part_id=child.id,
                 slot=slot,
                 qty=qty,
             )
-
+            session.add(bom)
             try:
-                session.add(bom)
                 session.commit()
             except IntegrityError as e:
+                session.rollback()
                 if is_unique_violation(e):
-                    raise DuplicateError("part_bom", slot) from e
+                    raise DuplicateError("part_bom", f"{parent_no}/{slot}") from e
                 raise
             session.expunge(bom)
             return bom
+
+    def _find_part(self, workspace_id: int, part_no: str, session: Session) -> Part:
+        part = session.scalar(
+            select(Part).where(
+                Part.workspace_id == workspace_id, Part.part_no == part_no
+            )
+        )
+        if part is None:
+            raise NotFoundError("parts", part_no)
+        return part
+
+    def _is_descendant(
+        self, workspace_id: int, ancestor_id: int, target_id: int, session: Session
+    ) -> bool:
+        """target 是不是 ancestor 往下某一層的子料（加上去就會形成循環）"""
+        stack, seen = [ancestor_id], set()
+        while stack:  # 深度優先走訪 BOM 樹
+            pid = stack.pop()
+            if pid == target_id:
+                return True
+            if pid in seen:
+                continue
+            seen.add(pid)
+            stack.extend(
+                session.scalars(
+                    select(PartBom.child_part_id).where(PartBom.parent_part_id == pid)
+                )
+            )
+        return False

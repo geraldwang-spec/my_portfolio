@@ -30,3 +30,15 @@ class InUseError(Exception):
     def __init__(self, entity: str, key: str) -> None:
         super().__init__(f"{entity} is still use: {key}")
         self.entity, self.key = entity, key
+
+
+class InvalidBomError(Exception):
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+class BomLockError(Exception):
+    def __init__(self, part_no: str) -> None:
+        super().__init__(f"{part_no} is lock")
+        self.part_no = part_no
