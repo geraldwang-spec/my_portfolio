@@ -1,6 +1,5 @@
 from datetime import time
-
-from sqlalchemy.orm.session import Session
+from typing import Any
 
 from production import modules
 from production.db_errors import is_fk_violation, is_unique_violation
@@ -20,11 +19,13 @@ from production.modules import (
     PartType,
     Project,
     Site,
+    Station,
     Workspace,
     WorkspaceMember,
 )
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm.session import Session
 
 from modules.sql_module import DatabaseManager
 
@@ -379,3 +380,67 @@ class ConfigProcess:
                 )
             )
         return False
+
+    def add_station(
+        self,
+        part_id: int,
+        seq: int,
+        station_name: str,
+        sw_ver: str,
+        retry: int,
+        config: int,
+        bind_conf: dict[str, Any] | None,
+    ) -> Station:
+        with self._db_m.get_session() as session:
+            s = Station(
+                part_id=part_id,
+                seq=seq,
+                station_name=station_name,
+                allowed_sw_version=sw_ver,
+                max_retry=retry,
+                config=config,
+                bind_conf=bind_conf,
+            )
+            session.add(s)
+            try:
+                session.commit()
+            except IntegrityError as e:
+                session.rollback()
+                if is_unique_violation(e):
+                    raise DuplicateError("station", f"{seq} {station_name}") from e
+                raise
+            session.expunge(s)
+            return s
+
+    def update_station_name_or_swver(
+        self,
+        ws_id: int,
+        part_id: int,
+        seq: int,
+        *,
+        station_name: str | None = None,
+        sw_ver: str | None = None,
+    ) -> None:
+        values: dict[str, str] = {}
+        if station_name is not None:
+            values["station_name"] = station_name
+        if sw_ver is not None:
+            values["allowed_sw_version"] = sw_ver
+
+        with self._db_m.get_session() as session:
+            stmt = (
+                update(Station)
+                .where(
+                    Station.part_id == part_id,
+                    Station.seq == seq,
+                    Station.part_id.in_(
+                        select(Part.id).where(Part.workspace_id == ws_id)
+                    ),
+                )
+                .values(**values)
+            )
+
+            result = session.execute(stmt)
+            if result.rowcount == 0:
+                raise NotFoundError("station", f"part_id={part_id}, seq={seq}")
+            session.commit()
