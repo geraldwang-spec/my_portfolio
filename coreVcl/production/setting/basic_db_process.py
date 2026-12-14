@@ -444,3 +444,25 @@ class ConfigProcess:
             if result.rowcount == 0:
                 raise NotFoundError("station", f"part_id={part_id}, seq={seq}")
             session.commit()
+
+        def update_station_config(
+            self, ws_id: int, part_id: int, seq: int, config: int
+        ) -> None:
+            with self._db_m.get_session() as session:
+                stmt = (
+                    update(Station)
+                    .where(
+                        Station.part_id == part_id,
+                        Station.seq == seq,
+                        Station.part_id.in_(
+                            select(Part.id).where(Part.workspace_id == ws_id)
+                        ),
+                    )
+                    .values(config=config)
+                )
+
+                result = session.execute(stmt)
+
+                if result.rowcount == 0:
+                    raise NotFoundError("station", f"part_id={part_id}, seq={seq}")
+                session.commit()
